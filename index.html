@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Happy New Year</title>
+<meta name="claude:search" content="A personal New Year fireworks greeting. Tap to reveal wishes and a letter in a retro pixel night city.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,600&family=Fredoka:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#070a1c;color:#fff;font-family:Fraunces,Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#ui{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto;border:1px solid #fff6;background:#0b1030cc;border-radius:99px;padding:12px 22px}
+button:focus-visible{outline:3px solid #7de3ff}
+h1{font-weight:300;font-size:clamp(2rem,8vw,4rem);text-shadow:0 2px 20px #000}
+#msg{font-size:clamp(1.3rem,5vw,2rem);max-width:22ch;text-shadow:0 0 12px #000,0 0 4px #000;line-height:1.35}
+#msg.win{text-shadow:none}
+#snd{position:fixed;left:12px;bottom:calc(20px + env(safe-area-inset-bottom,0px));padding:4px 10px;font-size:1rem;z-index:2}
+#back{z-index:2}
+#ui{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}
+#row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#back{position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));padding:6px 14px;font-size:.9rem}
+#paper{pointer-events:auto;width:100%;max-width:460px;text-align:left;line-height:1.4;padding:16px;background:#f7f1ff;color:#1d1a3a;border-radius:6px;box-shadow:0 10px 50px #000a}
+#paper p{margin-bottom:.55em}#paper p:last-child{margin:0}
+#ui.letter{overflow-y:auto;justify-content:center;gap:12px;padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))!important}
+#ui.letter>div:empty{display:none}.letter>*{flex-shrink:0}
+button{touch-action:manipulation}
+.retro{font-family:VT323,monospace;font-size:1.25rem}.retro button{border-radius:0;background:#c3c7cb;color:#000;border:3px outset #fff}
+.retro #paper,.retro .win{background:#c3c7cb;color:#000;border:3px outset #fff;border-radius:0;box-shadow:6px 6px 0 #0008}
+.retro #paper::before,.retro .win::before{content:"NewYear.exe";display:block;background:#1a2a9c;color:#fff;padding:2px 8px;margin-bottom:12px;text-align:left}
+.retro .win{padding:8px 8px 18px;text-shadow:none;min-width:260px}
+</style></head><body>
+<canvas id="c"></canvas>
+<main id="ui"></main>
+<script>
+/* ============================================
+   EDIT DI SINI AJA ✏️
+   ============================================ */
+const NAMA  = 'Nama';          // nama penerima
+const DARI  = 'Ellia';    // nama pengirim
+const TAHUN = 2027;            // tahun baru
+
+/* Semua wording. {nama} {dari} {tahun} {lalu} terisi otomatis.
+   Pakai tanda kutip ’ (bukan ') di dalam kalimat biar nggak error. */
+const TEKS = {
+  loading: ['Tucking {lalu} into bed', 'Fluffing the fireworks', 'Peekaboo, looking for {nama}'],
+  intro: 'Hi hi, it’s {dari}. I made a tiny something, and it’s only for {nama}.<br><br>Is that you?',
+  iya1: 'Yes, it’s meee',
+  iya2: 'The one and only',
+  desktop: '{nama}’s little desktop',
+  belum: 'Can you open these two first? I worked so hard on them, hehe.',
+  sudah: 'Ooh, look! I left you a new file: fireworks.lnk',
+  zip: 'I’m taking out the trash for you: tired days, overthinking, and that one thing that still stings.<br><br>No bringing them into {tahun}, okay? Shoo shoo!',
+  readme: 'Wait wait, sit with me for a sec.<br><br>You did a whole year, even the messy bits. I’m giving you a tiny clap. Clap clap!',
+  lima: 'I hid five little wishes in the sky for you.',
+  harapan: [
+    'I hope {tahun} is super soft with you, {nama}. I asked it nicely.',
+    'I hope all your hard work blooms like a happy little garden.',
+    'I hope you giggle until your tummy hurts, and I hope I get to hear it.',
+    'I hope the thing you’re waiting for comes skipping your way, hop hop.',
+    'I hope you always have a cozy place (with yummy snacks) to come home to.'
+  ],
+  surat: [
+    'Dear {nama},',
+    'Yay, you made it to the end of {lalu}! Some days were grumpy, but you kept going, so I brought you fireworks.',
+    'For {tahun}, I’m wishing you sweet news on ordinary days, guilt-free naps, and people who treat you gently.',
+    'And if the night feels too quiet, remember I lit up a whole teeny city just to say I’m rooting for you.',
+    'Happy New Year, hehe.',
+    'From {dari}'
+  ],
+  judulFinale: 'Happy {tahun}, {nama}!',
+  finale: 'I made these tiny booms just for you. Love, {dari}',
+  tombolKembangApi: '🎆 fireworks.lnk',
+  tombolSurat: '💌 You’ve got mail',
+  tombolMulai: 'Start the finale',
+  tombolBaca: 'Read my letter again',
+  tombolUlang: 'Play it again',
+  tombolTutup: 'Okie',
+  tombolSuara: '🔊 Sound',
+  tombolBisu: '🔇 Muted'
+};
+</script>
+<script>
+const isi=v=>Array.isArray(v)?v.map(isi):v.replace(/\{nama\}/g,NAMA).replace(/\{dari\}/g,DARI).replace(/\{tahun\}/g,TAHUN).replace(/\{lalu\}/g,TAHUN-1);
+for(const k in TEKS)TEKS[k]=isi(TEKS[k]);
+document.title=`For ${NAMA}, ${TAHUN}`;
+const $=s=>document.querySelector(s),c=$('#c'),x=c.getContext('2d'),ui=$('#ui');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T={
+retro:{name:'NewYear.exe',sky:['#000022','#12006b'],col:['#0ff','#f0f','#ff0','#0f0'],btn:TEKS.tombolKembangApi,open:TEKS.tombolSurat}};
+const wishes=TEKS.harapan,letter=TEKS.surat;
+let mode=null,n=0,W,H,px=1,parts=[],rockets=[],pan=0,goal=0,party=0,city=[];
+const fx=document.createElement('canvas'),f=fx.getContext('2d');
+let stars=[],ac,out,noise,muted=false,flash=0;
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+function size(){px=.5;W=c.width=fx.width=innerWidth*px|0;H=c.height=fx.height=innerHeight*px|0;c.style.imageRendering='pixelated';
+stars=Array.from({length:90},()=>[rnd(0,W),rnd(0,H*.6),rnd(0,7)]);
+city=[.34,.22].map((max,l)=>{const row=[];for(let a=-9;a<W;){const w=rnd(18,38)|0;row.push({x:a|0,w,h:H*rnd(.07,max)|0,s:rnd(0,99)|0,top:rnd(0,4)|0});a+=w+(l?2:-3)}return row})}
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.gain.value=muted?0:.8;out.connect(ac.createDynamicsCompressor()).connect(ac.destination);
+noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}ac.resume()}
+function hiss(type,freq,at,len,vol){const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+at;s.buffer=noise;q.type=type;q.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(q).connect(g).connect(out);s.start(t,Math.random(),len)}
+function whistle(len){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(1600,t+len);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(out);o.start(t);o.stop(t+len)}
+function boom(){if(!ac)return;hiss('lowpass',rnd(250,600),0,1.3,1);for(let i=0;i<8;i++)hiss('highpass',3000,rnd(.15,1.1),.04,rnd(.05,.25))}
+function launch(tx,ty){const t=ty??H*rnd(.1,.42);rockets.push({x:tx??W*rnd(.12,.88),y:H*.8,t:Math.min(t,H*.6),c:pick(T.retro.col)});whistle(.6)}
+function burst(r){const N=calm?40:90,kind=rnd(0,3)|0,c2=pick(T.retro.col);for(let i=0;i<N;i++){const a=i/N*6.283*(kind===1?2:1),s=(kind===1?(i<N/2?3.2:1.6):kind===2?rnd(2.6,3):rnd(.3,3.4));parts.push({x:r.x,y:r.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:rnd(.8,1.2),c:kind===1&&i>=N/2?c2:r.c,g:kind===2?.045:.022})}flash=1;boom()}
+const bg=document.createElement('canvas'),b2=bg.getContext('2d'),gl=document.createElement('canvas'),g2=gl.getContext('2d'),rf=document.createElement('canvas'),r2=rf.getContext('2d');
+let key='',last=0,sky;
+function drawCity(base){bg.width=W;bg.height=H;city.forEach((row,l)=>row.forEach((b,i)=>{const y=base-b.h;b2.fillStyle=l?'#080720':'#1d1650';b2.fillRect(b.x,y,b.w,b.h);
+if(b.top===1)b2.fillRect(b.x+4,y-5,b.w-8,5);if(b.top===2)b2.fillRect(b.x+(b.w>>1),y-12,1,12);
+const lit=party||i%6<n;for(let wy=y+4,k=0;wy<base-3;wy+=6)for(let wx=b.x+3;wx<b.x+b.w-3;wx+=5,k++)if((k*7+k*k*3+b.s)%(lit?3:l?9:13)===0){b2.fillStyle=lit?T.retro.col[(i+l)%4]:l?'#ffd98a':'#8f7fd0';b2.fillRect(wx,wy,2,3)}}))}
+function frame(ts){
+const k=last?Math.min((ts-last)/16.67,3):1;last=ts||0;
+const now=Date.now()/500,base=H*.82|0,id=[W,H,n,party].join();
+if(id!==key){key=id;drawCity(base);gl.width=W>>2||1;gl.height=H>>2||1;rf.width=W;rf.height=H-base||1;sky=x.createLinearGradient(0,0,0,H);[[0,'#020218'],[.55,'#1b0f55'],[.82,'#5b2a78'],[1,'#07061f']].forEach(a=>sky.addColorStop(...a))}
+x.fillStyle=sky;x.fillRect(0,0,W,H);
+x.fillStyle='#fff';stars.forEach(s=>{x.globalAlpha=.3+.3*Math.sin(now+s[2]);x.fillRect(s[0],s[1],1,1)});x.globalAlpha=1;
+x.fillStyle='#fff3c4';x.beginPath();x.arc(W*.83,H*.13,13,0,7);x.fill();x.fillStyle='#08062a';x.beginPath();x.arc(W*.83-6,H*.13-4,12,0,7);x.fill();
+if(Math.random()<(party?.07:.01)*k&&!calm)launch();
+f.globalCompositeOperation='destination-out';f.globalAlpha=1;f.fillStyle=`rgba(0,0,0,${1-.84**k})`;f.fillRect(0,0,W,H);f.globalCompositeOperation='lighter';
+rockets=rockets.filter(r=>{const step=Math.max(9,H*.022)*k;f.fillStyle='#ffe9b0';f.fillRect(r.x,r.y-step,2,step);r.y-=step;if(r.y>r.t)return 1;burst(r)});
+const d=.96**k;
+parts=parts.filter(p=>{p.x+=p.vx*k;p.y+=p.vy*k;p.vx*=d;p.vy=p.vy*d+p.g*k;p.l-=.012*k;if(p.l<=0)return false;f.globalAlpha=Math.min(p.l,1);f.fillStyle=p.l>.95?'#fff':p.c;f.fillRect(p.x,p.y,2,2);return true});
+f.globalAlpha=1;f.globalCompositeOperation='source-over';
+g2.clearRect(0,0,gl.width,gl.height);g2.drawImage(fx,0,0,gl.width,gl.height);
+x.globalCompositeOperation='lighter';x.drawImage(fx,0,0);x.drawImage(gl,0,0,W,H);
+x.fillStyle=`rgba(150,100,255,${flash*.08})`;x.fillRect(0,0,W,H);flash*=.92**k;x.globalCompositeOperation='source-over';
+x.drawImage(bg,0,0);
+if(now%2<1){x.fillStyle='#f36';city.forEach(row=>row.forEach(b=>{if(b.top===2)x.fillRect(b.x+(b.w>>1)-1,base-b.h-13,3,2)}))}
+x.fillStyle='#06051c';x.fillRect(0,base,W,H-base);
+r2.clearRect(0,0,rf.width,rf.height);r2.drawImage(c,0,base-rf.height,W,rf.height,0,0,W,rf.height);
+x.globalAlpha=.45;for(let y=0;y<H-base;y+=3)x.drawImage(rf,0,Math.max(rf.height-3-y*2,0),W,3,Math.sin(y*.4+now*3)*(1+y*.05),base+y,W,3);x.globalAlpha=1;
+requestAnimationFrame(frame)}
+addEventListener('pointerdown',audio);
+const snd=document.createElement('button');snd.id='snd';snd.textContent=TEKS.tombolSuara;snd.onclick=()=>{muted=!muted;if(out)out.gain.value=muted?0:.8;snd.textContent=muted?TEKS.tombolBisu:TEKS.tombolSuara};document.body.append(snd);
+function view(top,mid,btns){ui.classList.remove('letter');ui.innerHTML=`<div>${top}</div>${mid}<div id="row"></div>`;btns.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;$('#row').append(b)})}
+function back(){const b=document.createElement('button');b.id='back';b.textContent='Desktop';b.onclick=desk;ui.append(b)}
+let seen={},timer;
+const win=h=>`<div id="msg" class="win">${h}</div>`;
+function home(){clearTimeout(timer);mode='retro';n=party=goal=pan=0;seen={};ui.className='retro';size();boot(0)}
+function boot(p){view('',win(`Loading ${TAHUN}...<br>[${'█'.repeat(p)}${'░'.repeat(10-p)}]<br>${TEKS.loading[p/4|0]}`),[]);timer=setTimeout(()=>p<10?boot(p+1):hello(),90)}
+function hello(){view('',win(TEKS.intro),[[TEKS.iya1,desk],[TEKS.iya2,desk]])}
+function desk(){party=0;const ready=seen.a&&seen.b;view(`<h1>${TEKS.desktop}</h1>`,win(ready?TEKS.sudah:TEKS.belum),[[`🗑️ ${TAHUN-1}.zip`,()=>note('a',TEKS.zip)],['📄 readme.txt',()=>note('b',TEKS.readme)],...(ready?[[TEKS.tombolKembangApi,()=>{n=0;show(TEKS.lima)}]]:[])])}
+function note(k,h){seen[k]=1;view('',win(h),[[TEKS.tombolTutup,desk]]);if(k==='a')launch()}
+function show(text){const t=T[mode],done=n>=wishes.length;
+view(`<h1>${t.name}</h1>`,`<p id="msg" class="${mode==='retro'?'win':''}" aria-live="polite">${text}</p>`,[done?[t.open,read]:[t.btn,()=>{launch(W/2,H*.22);if(mode==='cine')goal+=W*.5;if(mode==='game')launch();show(wishes[n++])}]]);back()}
+function read(){view('',`<article id="paper">${letter.map(p=>`<p>${p}</p>`).join('')}</article>`,[['Desktop',desk],[TEKS.tombolMulai,finale]]);ui.classList.add('letter');fit()}
+function fit(){const p=$('#paper');if(!p)return;let z=20;p.style.fontSize=z+'px';while(ui.scrollHeight>ui.clientHeight&&z>13)p.style.fontSize=(--z)+'px'}
+document.fonts&&document.fonts.ready.then(fit);
+function finale(){party=1;for(let i=0;i<6;i++)setTimeout(()=>launch(),i*120);view(`<h1>${TEKS.judulFinale}</h1>`,`<p id="msg">${TEKS.finale}</p>`,[[TEKS.tombolBaca,read],[TEKS.tombolUlang,home]])}
+addEventListener('resize',()=>{if((innerWidth*.5|0)!==W||Math.abs((innerHeight*.5|0)-H)>60)size();else{c.style.height='100%'}key='';fit()});
+ui.addEventListener('pointerdown',e=>{if(!e.target.closest('button,#paper'))launch(e.clientX*px,e.clientY*px)});
+ui.style.pointerEvents='auto';
+home();frame();
+</script></body></html>
